@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字猜谜 · 赛博朋克</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+    background-image:
+      linear-gradient(rgba(255, 0, 110, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  /* 扫描线效果 */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 0, 0, 0.15) 2px,
+      rgba(0, 0, 0, 0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .container {
+    position: relative;
+    width: 480px;
+    max-width: 95vw;
+    padding: 40px 35px;
+    background: rgba(10, 10, 20, 0.92);
+    border: 2px solid #ff006e;
+    border-radius: 4px;
+    box-shadow:
+      0 0 20px rgba(255, 0, 110, 0.3),
+      0 0 60px rgba(255, 0, 110, 0.1),
+      inset 0 0 60px rgba(0, 212, 255, 0.02);
+    clip-path: polygon(
+      0% 8px, 8px 0%, calc(100% - 8px) 0%, 100% 8px,
+      100% calc(100% - 8px), calc(100% - 8px) 100%,
+      8px 100%, 0% calc(100% - 8px)
+    );
+  }
+
+  .container::before {
+    content: '';
+    position: absolute;
+    top: -2px; left: 30px; right: 30px;
+    height: 2px;
+    background: #00d4ff;
+    box-shadow: 0 0 10px #00d4ff, 0 0 20px #00d4ff;
+  }
+
+  .container::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 30px; right: 30px;
+    height: 2px;
+    background: #ff006e;
+    box-shadow: 0 0 10px #ff006e, 0 0 20px #ff006e;
+  }
+
+  .title {
+    text-align: center;
+    font-size: 2em;
+    font-weight: 900;
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    background: linear-gradient(90deg, #ff006e, #ff4da6, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 12px rgba(255, 0, 110, 0.5));
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #00d4ff;
+    font-size: 0.7em;
+    letter-spacing: 8px;
+    margin-bottom: 28px;
+    opacity: 0.7;
+  }
+
+  /* 难度选择 */
+  .difficulty-section {
+    margin-bottom: 24px;
+  }
+
+  .difficulty-label {
+    color: #666;
+    font-size: 0.65em;
+    letter-spacing: 3px;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .difficulty-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .diff-btn {
+    flex: 1;
+    padding: 10px 8px;
+    background: transparent;
+    border: 1px solid #333;
+    color: #888;
+    font-family: inherit;
+    font-size: 0.7em;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    text-align: center;
+  }
+
+  .diff-btn:hover {
+    border-color: #ff006e;
+    color: #ff006e;
+    box-shadow: 0 0 10px rgba(255, 0, 110, 0.2);
+  }
+
+  .diff-btn.active {
+    border-color: #ff006e;
+    color: #ff006e;
+    background: rgba(255, 0, 110, 0.1);
+    box-shadow: 0 0 15px rgba(255, 0, 110, 0.3), inset 0 0 10px rgba(255, 0, 110, 0.05);
+  }
+
+  .diff-btn .range {
+    display: block;
+    font-size: 0.75em;
+    margin-top: 4px;
+    color: #00d4ff;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* 游戏区域 */
+  .game-area {
+    text-align: center;
+  }
+
+  .prompt {
+    color: #00d4ff;
+    font-size: 0.8em;
+    letter-spacing: 2px;
+    margin-bottom: 16px;
+    text-shadow: 0 0 8px rgba(0, 212, 255, 0.3);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .guess-input {
+    flex: 1;
+    padding: 12px 16px;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid #333;
+    color: #ff006e;
+    font-family: inherit;
+    font-size: 1.4em;
+    text-align: center;
+    letter-spacing: 6px;
+    outline: none;
+    transition: all 0.3s;
+  }
+
+  .guess-input:focus {
+    border-color: #ff006e;
+    box-shadow: 0 0 15px rgba(255, 0, 110, 0.3), inset 0 0 8px rgba(255, 0, 110, 0.05);
+  }
+
+  .guess-input::placeholder {
+    color: #333;
+    font-size: 0.5em;
+    letter-spacing: 2px;
+  }
+
+  .submit-btn {
+    padding: 12px 28px;
+    background: rgba(255, 0, 110, 0.1);
+    border: 1px solid #ff006e;
+    color: #ff006e;
+    font-family: inherit;
+    font-size: 0.85em;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+
+  .submit-btn:hover {
+    background: rgba(255, 0, 110, 0.25);
+    box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
+  }
+
+  /* 提示信息 */
+  .hint {
+    color: #ffd700;
+    font-size: 0.85em;
+    min-height: 24px;
+    margin-bottom: 16px;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+  }
+
+  /* 猜测历史 */
+  .history-section {
+    margin-top: 16px;
+  }
+
+  .history-label {
+    color: #555;
+    font-size: 0.6em;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+  }
+
+  .history-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    min-height: 30px;
+  }
+
+  .history-item {
+    padding: 3px 10px;
+    background: rgba(0, 212, 255, 0.08);
+    border: 1px solid rgba(0, 212, 255, 0.2);
+    color: #00d4ff;
+    font-size: 0.7em;
+    border-radius: 2px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .history-item.too-low {
+    border-color: rgba(0, 212, 255, 0.3);
+    color: #00d4ff;
+  }
+
+  .history-item.too-high {
+    border-color: rgba(255, 0, 110, 0.3);
+    color: #ff006e;
+  }
+
+  .history-item.correct {
+    border-color: #ffd700;
+    color: #ffd700;
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* 赢了之后的遮罩 */
+  .win-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+  }
+
+  .win-overlay.show { display: flex; }
+
+  .win-text {
+    font-size: 3em;
+    font-weight: 900;
+    letter-spacing: 6px;
+    background: linear-gradient(90deg, #ffd700, #ff006e, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+    animation: glitch 0.3s ease;
+  }
+
+  @keyframes glitch {
+    0% { transform: translate(2px, -2px); }
+    25% { transform: translate(-2px, 2px); }
+    50% { transform: translate(-2px, -2px); }
+    75% { transform: translate(2px, 2px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  .win-stats {
+    color: #00d4ff;
+    font-size: 1em;
+    letter-spacing: 3px;
+    margin-bottom: 30px;
+  }
+
+  .restart-btn {
+    padding: 14px 40px;
+    background: transparent;
+    border: 2px solid #ff006e;
+    color: #ff006e;
+    font-family: inherit;
+    font-size: 0.9em;
+    letter-spacing: 4px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .restart-btn:hover {
+    background: rgba(255, 0, 110, 0.2);
+    box-shadow: 0 0 30px rgba(255, 0, 110, 0.5);
+  }
+
+  .attempts-counter {
+    color: #555;
+    font-size: 0.6em;
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+  }
+
+  /* 响应式 */
+  @media (max-width: 500px) {
+    .container { padding: 28px 18px; }
+    .title { font-size: 1.4em; letter-spacing: 2px; }
+    .diff-btn { font-size: 0.6em; padding: 8px 4px; }
+    .guess-input { font-size: 1.1em; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="title">GUESS THE NUM</div>
+  <div class="subtitle">◆ 数 字 猜 谜 ◆</div>
+
+  <div class="difficulty-section">
+    <div class="difficulty-label">[ 难度选择 ]</div>
+    <div class="difficulty-buttons" id="difficultyButtons">
+      <button class="diff-btn" data-level="easy">
+        简单
+        <span class="range">1 ~ 50</span>
+      </button>
+      <button class="diff-btn active" data-level="medium">
+        中等
+        <span class="range">1 ~ 100</span>
+      </button>
+      <button class="diff-btn" data-level="hard">
+        困难
+        <span class="range">1 ~ 500</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="game-area">
+    <div class="attempts-counter" id="attemptsCounter">已猜 0 次</div>
+    <div class="prompt" id="prompt">&gt; 输入你的猜测_</div>
+    <div class="input-row">
+      <input type="number" class="guess-input" id="guessInput" placeholder="???" min="1">
+      <button class="submit-btn" id="submitBtn">猜测</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="history-section">
+      <div class="history-label">[ 猜测记录 ]</div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="win-overlay" id="winOverlay">
+  <div class="win-text">SYSTEM BREACHED</div>
+  <div class="win-stats" id="winStats"></div>
+  <button class="restart-btn" id="restartBtn">[ 重新入侵 ]</button>
+</div>
+
+<script>
+const RANGES = {
+  easy:   { min: 1, max: 50,  label: '简单' },
+  medium: { min: 1, max: 100, label: '中等' },
+  hard:   { min: 1, max: 500, label: '困难' },
+};
+
+let currentLevel = 'medium';
+let secretNumber = 0;
+let attempts = 0;
+let gameOver = false;
+
+// DOM
+const diffButtons = document.getElementById('difficultyButtons');
+const guessInput = document.getElementById('guessInput');
+const submitBtn = document.getElementById('submitBtn');
+const hint = document.getElementById('hint');
+const historyList = document.getElementById('historyList');
+const prompt = document.getElementById('prompt');
+const attemptsCounter = document.getElementById('attemptsCounter');
+const winOverlay = document.getElementById('winOverlay');
+const winStats = document.getElementById('winStats');
+const restartBtn = document.getElementById('restartBtn');
+
+function initGame() {
+  const range = RANGES[currentLevel];
+  secretNumber = Math.floor(Math.random() * range.max) + range.min;
+  attempts = 0;
+  gameOver = false;
+  guessInput.value = '';
+  guessInput.max = range.max;
+  guessInput.placeholder = `${range.min} ~ ${range.max}`;
+  hint.textContent = '';
+  historyList.innerHTML = '';
+  prompt.textContent = `> 输入你的猜测 (${range.min}~${range.max})_`;
+  attemptsCounter.textContent = '已猜 0 次';
+  winOverlay.classList.remove('show');
+  guessInput.disabled = false;
+  submitBtn.disabled = false;
+  guessInput.focus();
+}
+
+function handleGuess() {
+  if (gameOver) return;
+
+  const guess = parseInt(guessInput.value);
+  const range = RANGES[currentLevel];
+
+  if (isNaN(guess) || guess < range.min || guess > range.max) {
+    hint.textContent = `[ 错误 ] 请输入 ${range.min} ~ ${range.max} 之间的数字`;
+    hint.style.color = '#ff006e';
+    shake(guessInput);
+    return;
+  }
+
+  attempts++;
+
+  // 添加历史记录
+  const tag = document.createElement('span');
+  tag.className = 'history-item';
+  if (guess < secretNumber) {
+    tag.classList.add('too-low');
+    tag.textContent = `${guess} ↑`;
+    hint.textContent = '[ 太低 ] 再大一点...';
+    hint.style.color = '#00d4ff';
+  } else if (guess > secretNumber) {
+    tag.classList.add('too-high');
+    tag.textContent = `${guess} ↓`;
+    hint.textContent = '[ 太高 ] 再小一点...';
+    hint.style.color = '#ff006e';
+  } else {
+    tag.classList.add('correct');
+    tag.textContent = `${guess} ★`;
+    hint.textContent = '';
+    handleWin();
+  }
+  historyList.appendChild(tag);
+  attemptsCounter.textContent = `已猜 ${attempts} 次`;
+  guessInput.value = '';
+  guessInput.focus();
+}
+
+function shake(el) {
+  el.style.animation = 'none';
+  el.offsetHeight;
+  el.style.animation = 'glitch 0.3s ease';
+}
+
+function handleWin() {
+  gameOver = true;
+  guessInput.disabled = true;
+  submitBtn.disabled = true;
+  winStats.textContent = `数字: ${secretNumber}  |  用了 ${attempts} 次攻击`;
+  winOverlay.classList.add('show');
+}
+
+function setDifficulty(level) {
+  currentLevel = level;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-level="${level}"]`).classList.add('active');
+  initGame();
+}
+
+// 事件
+submitBtn.addEventListener('click', handleGuess);
+guessInput.addEventListener('keydown', e => { if (e.key === 'Enter') handleGuess(); });
+restartBtn.addEventListener('click', () => initGame());
+diffButtons.addEventListener('click', e => {
+  const btn = e.target.closest('.diff-btn');
+  if (btn) setDifficulty(btn.dataset.level);
+});
+
+// 启动
+initGame();
+</script>
+</body>
+</html>
